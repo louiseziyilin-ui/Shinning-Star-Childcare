@@ -1,0 +1,6 @@
+{
+  "name": "Childcare Schedule & Payroll Tracker",
+  "description": "An interactive, mobile-responsive scheduling and bi-weekly payroll management system for childcare centers, featuring employee-specific shift permissions, half-month summaries, and downloadable payroll documents.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
