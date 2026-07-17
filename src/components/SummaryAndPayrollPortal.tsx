@@ -17,7 +17,6 @@ import {
   Users, 
   Umbrella, 
   Info, 
-  Undo2, 
   Download, 
   FileText,
   UserCheck
@@ -30,7 +29,7 @@ interface SummaryAndPayrollPortalProps {
   onUpdateEmployeeProfile?: (employeeId: string, updates: Partial<Employee>) => void;
 }
 
-interface EditableSummaryRow {
+interface SummaryRow {
   employeeId: string;
   legalName: string;
   englishName: string;
@@ -42,28 +41,29 @@ interface EditableSummaryRow {
 export const SummaryAndPayrollPortal: React.FC<SummaryAndPayrollPortalProps> = ({
   employees,
   currentPeriod,
-  currentRole,
-  onUpdateEmployeeProfile
+  currentRole
 }) => {
   const dates = getDatesInPeriod(currentPeriod);
   const periodKey = getPeriodKey(currentPeriod);
 
-  // Editable summary rows state
-  const [summaryRows, setSummaryRows] = useState<EditableSummaryRow[]>([]);
+  // Summary rows state
+  const [summaryRows, setSummaryRows] = useState<SummaryRow[]>([]);
 
-  // Calculate and sync initial rows whenever employees or currentPeriod changes
+  // Calculate and sync rows whenever employees or currentPeriod changes
   useEffect(() => {
-    const initialRows: EditableSummaryRow[] = employees.map(emp => {
+    const rows: SummaryRow[] = employees.map(emp => {
       const isAway = emp.vacationPeriods.includes(periodKey);
       let totalRegular = 0;
       let totalWage = 0;
 
       if (!isAway) {
         dates.forEach(date => {
-          const shift = emp.shifts[date];
-          if (shift && !shift.isVacation) {
-            totalRegular += calculateRegularHours(shift.start, shift.end);
-            totalWage += calculateWageHours(shift.start, shift.end);
+          const shift = emp.shifts[date] || { start: '', end: '', isVacation: false, hoursWorked: 0 };
+          if (!shift.isVacation) {
+            const start = shift.start || emp.usualStartTime || '08:00';
+            const end = shift.end || emp.usualEndTime || '16:30';
+            totalRegular += calculateRegularHours(start, end);
+            totalWage += calculateWageHours(start, end);
           }
         });
       }
@@ -78,68 +78,22 @@ export const SummaryAndPayrollPortal: React.FC<SummaryAndPayrollPortalProps> = (
       };
     });
 
-    setSummaryRows(initialRows);
+    setSummaryRows(rows);
   }, [employees, currentPeriod]);
 
-  // Handle direct cells changes in the summary sheet
-  const handleCellChange = (index: number, field: 'regularHours' | 'wageHours' | 'legalName' | 'englishName', value: string) => {
-    const updated = [...summaryRows];
-    const row = { ...updated[index] };
-
-    if (field === 'regularHours' || field === 'wageHours') {
-      row[field] = Math.max(0, Number(value) || 0);
-    } else {
-      row[field] = value;
-      // Propagate the name update back to App.tsx if handler exists
-      if (onUpdateEmployeeProfile) {
-        onUpdateEmployeeProfile(row.employeeId, { [field]: value });
-      }
-    }
-
-    updated[index] = row;
-    setSummaryRows(updated);
-  };
-
-  // Reset manually adjusted hours back to schedule logs
-  const handleReset = () => {
-    if (window.confirm('Are you sure you want to discard your manual sheet overrides and reload hours directly from shift logs?')) {
-      const resetRows: EditableSummaryRow[] = employees.map(emp => {
-        const isAway = emp.vacationPeriods.includes(periodKey);
-        let totalRegular = 0;
-        let totalWage = 0;
-
-        if (!isAway) {
-          dates.forEach(date => {
-            const shift = emp.shifts[date];
-            if (shift && !shift.isVacation) {
-              totalRegular += calculateRegularHours(shift.start, shift.end);
-              totalWage += calculateWageHours(shift.start, shift.end);
-            }
-          });
-        }
-
-        return {
-          employeeId: emp.id,
-          legalName: emp.legalName,
-          englishName: emp.englishName,
-          regularHours: Math.round(totalRegular * 100) / 100,
-          wageHours: Math.round(totalWage * 100) / 100,
-          isVacation: isAway
-        };
-      });
-      setSummaryRows(resetRows);
-    }
-  };
-
-  // Export beautiful Google Doc style text statement file
+  // Export beautiful Google Doc style text statement file (excluding people on vacation/zero hours)
   const handleExportTextFile = () => {
     const totalReg = summaryRows.reduce((sum, r) => sum + (r.isVacation ? 0 : r.regularHours), 0);
     const totalWage = summaryRows.reduce((sum, r) => sum + (r.isVacation ? 0 : r.wageHours), 0);
-    const activeCount = summaryRows.filter(r => !r.isVacation).length;
-    const vacationCount = summaryRows.filter(r => r.isVacation).length;
+    
+    // Filter out people on vacation / zero hours
+    const activeSummaryRows = summaryRows.filter(row => !row.isVacation && (row.regularHours > 0 || row.wageHours > 0));
+    
+    // Find people on vacation to list separately with their comments
+    const vacationEmployees = employees.filter(emp => emp.vacationPeriods.includes(periodKey));
 
     let content = `================================================================================\n`;
-    content += `SUNNY DAYS CHILDCARE LEARNING CENTERS - BI-WEEKLY HOURS STATEMENT\n`;
+    content += `SHINING STARS DAYCARE - BI-WEEKLY HOURS STATEMENT\n`;
     content += `================================================================================\n`;
     content += `Pay Period:    ${formatPeriodLabel(currentPeriod)}\n`;
     content += `Generated on:  ${new Date().toLocaleString()}\n`;
@@ -150,19 +104,28 @@ export const SummaryAndPayrollPortal: React.FC<SummaryAndPayrollPortalProps> = (
     content += `--------------------------------------------------------------------------------\n`;
     content += `Total Regular Hours:  ${totalReg.toFixed(1)} hrs\n`;
     content += `Total Wage Hours:     ${totalWage.toFixed(1)} hrs\n`;
-    content += `Active Staff:         ${activeCount} / ${employees.length}\n`;
-    content += `Staff on Vacation:    ${vacationCount}\n\n`;
+    content += `Active Staff:         ${activeSummaryRows.length} / ${employees.length}\n\n`;
     
     content += `--------------------------------------------------------------------------------\n`;
     content += `DETAILED HOURS BY STAFF MEMBER\n`;
     content += `--------------------------------------------------------------------------------\n`;
     
-    summaryRows.forEach((row, i) => {
+    activeSummaryRows.forEach((row, i) => {
       content += `${i + 1}. ${row.legalName} (${row.englishName})\n`;
-      content += `   Status:              ${row.isVacation ? 'On Vacation (Skipped)' : 'Active'}\n`;
       content += `   Total Regular Hours: ${row.regularHours.toFixed(1)} hrs\n`;
       content += `   Total Wage Hours:    ${row.wageHours.toFixed(1)} hrs\n\n`;
     });
+
+    if (vacationEmployees.length > 0) {
+      content += `--------------------------------------------------------------------------------\n`;
+      content += `STAFF ON VACATION / LEAVE (EXCLUDED FROM PAYROLL SUMMARY)\n`;
+      content += `--------------------------------------------------------------------------------\n`;
+      vacationEmployees.forEach((emp, i) => {
+        const comment = emp.vacationComments?.[periodKey] || 'No reason specified';
+        content += `${i + 1}. ${emp.legalName} (${emp.englishName})\n`;
+        content += `   Leave Reason / Comment: ${comment}\n\n`;
+      });
+    }
     
     content += `--------------------------------------------------------------------------------\n`;
     content += `End of Statement. Certified by Louise Lin, Director.\n`;
@@ -173,7 +136,7 @@ export const SummaryAndPayrollPortal: React.FC<SummaryAndPayrollPortalProps> = (
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `Sunny_Days_Hours_Statement_${getPeriodKey(currentPeriod)}.txt`;
+    link.download = `Shining_Stars_Hours_Statement_${getPeriodKey(currentPeriod)}.txt`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -251,24 +214,13 @@ export const SummaryAndPayrollPortal: React.FC<SummaryAndPayrollPortalProps> = (
               <FileText className="w-5 h-5 text-indigo-500" />
               Bi-Weekly Hours Summary & Payroll Portal
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5 font-medium">
-              A comprehensive list of staff members with total regular hours (-0.5 hrs daily break) and wage hours (-1 hr daily break).
-            </p>
           </div>
           
           <div className="flex items-center gap-2 self-start sm:self-auto">
             <button
-              onClick={handleReset}
-              className="px-3.5 py-1.5 border border-slate-200 hover:border-slate-300 text-slate-600 bg-white hover:bg-slate-50 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs"
-              title="Discard custom modifications and sync back to timesheet logs"
-            >
-              <Undo2 className="w-3.5 h-3.5 text-slate-400" /> Reset Sheet
-            </button>
-
-            <button
               onClick={handleExportTextFile}
               className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm cursor-pointer"
-              title="Download editable hours statement as text report"
+              title="Download hours statement as text report"
             >
               <Download className="w-3.5 h-3.5" /> Export Text Document
             </button>
@@ -287,67 +239,43 @@ export const SummaryAndPayrollPortal: React.FC<SummaryAndPayrollPortalProps> = (
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-150 text-xs text-slate-800">
-              {summaryRows.map((row, idx) => (
+              {summaryRows.map((row) => (
                 <tr 
                   key={row.employeeId}
                   className={`hover:bg-slate-50/50 transition-all ${
-                    row.isVacation ? 'bg-amber-50/10 text-slate-400' : ''
+                    row.isVacation ? 'bg-amber-50/10 text-slate-400 font-medium' : 'font-bold'
                   }`}
                 >
                   {/* Legal Name */}
-                  <td className="p-1 border-r border-slate-100">
-                    <input
-                      type="text"
-                      value={row.legalName}
-                      onChange={(e) => handleCellChange(idx, 'legalName', e.target.value)}
-                      className="w-full bg-transparent border-0 font-bold text-slate-800 hover:bg-slate-100/50 focus:bg-white focus:ring-2 focus:ring-blue-500 rounded px-2.5 py-2 focus:outline-none transition-all"
-                      placeholder="Legal Name"
-                    />
+                  <td className="py-3.5 px-4 border-r border-slate-100 text-slate-800">
+                    {row.legalName}
                   </td>
 
                   {/* English Name */}
-                  <td className="p-1 border-r border-slate-100">
-                    <input
-                      type="text"
-                      value={row.englishName}
-                      onChange={(e) => handleCellChange(idx, 'englishName', e.target.value)}
-                      className="w-full bg-transparent border-0 font-bold text-slate-900 hover:bg-slate-100/50 focus:bg-white focus:ring-2 focus:ring-blue-500 rounded px-2.5 py-2 focus:outline-none transition-all"
-                      placeholder="English Name"
-                    />
+                  <td className="py-3.5 px-4 border-r border-slate-100 text-slate-950">
+                    {row.englishName}
                   </td>
 
                   {/* Total Regular Hours */}
-                  <td className="p-1 border-r border-slate-100 text-center">
+                  <td className="py-3.5 px-4 border-r border-slate-100 text-center font-mono">
                     {row.isVacation ? (
-                      <span className="text-slate-300 font-medium font-mono">0.0 hrs</span>
+                      <span className="text-slate-300 font-medium">0.0 hrs</span>
                     ) : (
-                      <input
-                        type="number"
-                        step="0.1"
-                        value={row.regularHours}
-                        onChange={(e) => handleCellChange(idx, 'regularHours', e.target.value)}
-                        className="w-28 text-center bg-transparent border-0 font-bold text-slate-800 hover:bg-slate-100/50 focus:bg-white focus:ring-2 focus:ring-blue-500 rounded px-2 py-1.5 focus:outline-none transition-all mx-auto"
-                      />
+                      <span className="text-slate-800">{row.regularHours.toFixed(1)} hrs</span>
                     )}
                   </td>
 
                   {/* Total Wage Hours */}
-                  <td className="p-1 border-r border-slate-100 text-center">
+                  <td className="py-3.5 px-4 border-r border-slate-100 text-center font-mono">
                     {row.isVacation ? (
-                      <span className="text-slate-300 font-medium font-mono">0.0 hrs</span>
+                      <span className="text-slate-300 font-medium">0.0 hrs</span>
                     ) : (
-                      <input
-                        type="number"
-                        step="0.1"
-                        value={row.wageHours}
-                        onChange={(e) => handleCellChange(idx, 'wageHours', e.target.value)}
-                        className="w-28 text-center bg-transparent border-0 font-bold text-emerald-700 hover:bg-slate-100/50 focus:bg-white focus:ring-2 focus:ring-blue-500 rounded px-2 py-1.5 focus:outline-none transition-all mx-auto"
-                      />
+                      <span className="text-emerald-700">{row.wageHours.toFixed(1)} hrs</span>
                     )}
                   </td>
 
                   {/* Status Badge */}
-                  <td className="py-3 px-4 text-center whitespace-nowrap">
+                  <td className="py-3.5 px-4 text-center whitespace-nowrap">
                     {row.isVacation ? (
                       <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-100 px-2 py-0.5 rounded-md">
                         <Umbrella className="w-3 h-3" /> Vacation
@@ -366,10 +294,10 @@ export const SummaryAndPayrollPortal: React.FC<SummaryAndPayrollPortalProps> = (
                 <td colSpan={2} className="py-4.5 px-4 text-right font-bold text-slate-500 tracking-wide">
                   Summary Totals:
                 </td>
-                <td className="py-4.5 px-4 text-center border-l border-slate-200 text-slate-800 font-bold font-display text-sm">
+                <td className="py-4.5 px-4 text-center border-l border-slate-200 text-slate-800 font-bold font-display text-sm font-mono">
                   {totalRegularHoursAll.toFixed(1)} hrs
                 </td>
-                <td className="py-4.5 px-4 text-center border-l border-slate-200 text-emerald-800 font-bold font-display text-sm">
+                <td className="py-4.5 px-4 text-center border-l border-slate-200 text-emerald-800 font-bold font-display text-sm font-mono">
                   {totalWageHoursAll.toFixed(1)} hrs
                 </td>
                 <td className="py-4.5 px-4 text-center border-l border-slate-200 text-slate-300">
@@ -386,7 +314,7 @@ export const SummaryAndPayrollPortal: React.FC<SummaryAndPayrollPortalProps> = (
         <div>
           <h5 className="font-bold text-slate-700">Combined Summary & Export Information</h5>
           <p className="mt-1 leading-relaxed font-medium">
-            This workspace combines the Bi-Weekly Summary and Editable Payroll views. Staff regular hours are compiled using shift totals minus 30 minutes (0.5 hours), and wage hours are compiled using shift totals minus 1 hour. You can adjust values directly in cells above to incorporate manual hours updates. Exporting downloads an offline text document report suitable for Google Docs or printable memos.
+            This workspace displays the Bi-Weekly Summary and calculated payroll values. Staff regular hours are compiled using shift totals minus 30 minutes (0.5 hours), and wage hours are compiled using shift totals minus 1 hour. All values are read-only to ensure absolute synchronization with timesheets. Exporting downloads a statement excluding employees on vacation.
           </p>
         </div>
       </div>

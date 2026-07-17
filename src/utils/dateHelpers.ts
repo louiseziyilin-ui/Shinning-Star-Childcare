@@ -49,7 +49,9 @@ export function getDatesInPeriod(period: PayPeriod): string[] {
 
   for (let d = startDay; d <= endDay; d++) {
     const dateStr = `${period.year}-${String(period.month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-    dates.push(dateStr);
+    if (!isWeekend(dateStr)) {
+      dates.push(dateStr);
+    }
   }
   return dates;
 }

@@ -8,6 +8,7 @@ export interface Shift {
   end: string;   // "HH:MM", e.g. "16:30"
   isVacation: boolean; // Is marked as a vacation day
   hoursWorked: number; // calculated automatically, or adjusted
+  comment?: string; // Comment or reason for change/absence
 }
 
 export interface Employee {
@@ -21,6 +22,8 @@ export interface Employee {
   shifts: Record<string, Shift>;
   // Array of period keys (e.g. "2026-07-1-15") where this employee is on vacation
   vacationPeriods: string[];
+  // Vacation comments for entire pay periods, indexed by periodKey
+  vacationComments?: Record<string, string>;
   usualStartTime?: string; // e.g. "08:00"
   usualEndTime?: string;   // e.g. "16:30"
 }

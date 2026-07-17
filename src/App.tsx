@@ -10,6 +10,7 @@ import { PeriodSelector } from './components/PeriodSelector';
 import { RoleSelector } from './components/RoleSelector';
 import { EmployeeCharts } from './components/EmployeeCharts';
 import { SummaryAndPayrollPortal } from './components/SummaryAndPayrollPortal';
+import { getDatesInPeriod } from './utils/dateHelpers';
 import { 
   Users, 
   CalendarDays, 
@@ -85,16 +86,32 @@ export default function App() {
         if (emp.id === employeeId) {
           const isCurrentlyVacation = emp.vacationPeriods.includes(periodKey);
           let updatedPeriods = [...emp.vacationPeriods];
+          const updatedShifts = { ...emp.shifts };
           
           if (isCurrentlyVacation) {
             updatedPeriods = updatedPeriods.filter(pk => pk !== periodKey);
           } else {
             updatedPeriods.push(periodKey);
+            // "if the vacations status is turned on after it was off, automatically assign with their regular time period"
+            // Let's populate the dates of this period with their default usual start and end times
+            const dates = getDatesInPeriod(currentPeriod);
+            dates.forEach(d => {
+              const defaultStart = emp.usualStartTime || '08:00';
+              const defaultEnd = emp.usualEndTime || '16:30';
+              updatedShifts[d] = {
+                ...(updatedShifts[d] || {}),
+                start: defaultStart,
+                end: defaultEnd,
+                isVacation: false,
+                hoursWorked: 0
+              };
+            });
           }
 
           return {
             ...emp,
-            vacationPeriods: updatedPeriods
+            vacationPeriods: updatedPeriods,
+            shifts: updatedShifts
           };
         }
         return emp;
@@ -118,6 +135,11 @@ export default function App() {
       usualEndTime: empData.usualEndTime
     };
     setEmployees(prev => [...prev, newEmp]);
+  };
+
+  // Handler to remove/delete an employee from the daycare roster
+  const handleRemoveEmployee = (employeeId: string) => {
+    setEmployees(prev => prev.filter(emp => emp.id !== employeeId));
   };
 
   // Handler to update employee names & default times
@@ -160,15 +182,12 @@ export default function App() {
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-base font-bold text-white tracking-tight font-display">
-                  Sunny Days <span className="text-blue-400 font-normal">Childcare</span>
+                  Shining Stars <span className="text-blue-400 font-normal">Daycare</span>
                 </h1>
                 <span className="text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30 px-2 py-0.5 rounded-full">
                   Admin Hub
                 </span>
               </div>
-              <p className="text-xs text-slate-400 font-medium leading-none mt-1">
-                Schedules & Hours Portal
-              </p>
             </div>
           </div>
 
@@ -176,7 +195,7 @@ export default function App() {
             <div className="hidden sm:block bg-slate-800 rounded-lg px-3 py-1.5 border border-slate-700/50">
               <p className="text-[10px] text-slate-400 uppercase tracking-wider font-bold">Acting Persona</p>
               <p className="text-xs text-white font-semibold leading-none mt-0.5">
-                {currentRole.type === 'admin' ? '🔑 Director Louise (Owner)' : `👤 Employee Access`}
+                {currentRole.type === 'admin' ? 'Director Louise (Owner)' : `Employee Access`}
               </p>
             </div>
             {/* Reset Seed Button */}
@@ -207,21 +226,20 @@ export default function App() {
         />
 
         {/* Step 3: Interactive Dashboard Nav Tabs */}
-        <div className="bg-white border border-slate-200 rounded-xl p-1.5 mb-6 flex flex-wrap gap-1 shadow-sm">
-          <button
-            onClick={() => setActiveTab('individual')}
-            className={`flex items-center gap-2.5 px-4 py-2.5 rounded-lg font-bold text-xs md:text-sm transition-all tracking-wide cursor-pointer ${
-              activeTab === 'individual'
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-            }`}
-          >
-            <CalendarDays className="w-4 h-4 shrink-0" />
-            Employee Shift Charts
-          </button>
+        {currentRole.type === 'admin' && (
+          <div className="bg-white border border-slate-200 rounded-xl p-1.5 mb-6 flex flex-wrap gap-1 shadow-sm">
+            <button
+              onClick={() => setActiveTab('individual')}
+              className={`flex items-center gap-2.5 px-4 py-2.5 rounded-lg font-bold text-xs md:text-sm transition-all tracking-wide cursor-pointer ${
+                activeTab === 'individual'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+              }`}
+            >
+              <CalendarDays className="w-4 h-4 shrink-0" />
+              Employee Shift Charts
+            </button>
 
-          {/* Secure access control: Only visible to owner (admin) */}
-          {currentRole.type === 'admin' && (
             <button
               onClick={() => setActiveTab('summary')}
               className={`flex items-center gap-2.5 px-4 py-2.5 rounded-lg font-bold text-xs md:text-sm transition-all tracking-wide cursor-pointer ${
@@ -233,8 +251,8 @@ export default function App() {
               <Users className="w-4 h-4 shrink-0" />
               Summary & Payroll Portal
             </button>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* Step 4: Active Tab Presentation (with sliding motion animations) */}
         <div className="flex-1">
@@ -256,6 +274,7 @@ export default function App() {
                   onToggleVacationPeriod={handleToggleVacationPeriod}
                   onAddEmployee={handleAddEmployee}
                   onUpdateEmployeeProfile={handleUpdateEmployeeProfile}
+                  onRemoveEmployee={handleRemoveEmployee}
                 />
               )}
 
@@ -275,9 +294,8 @@ export default function App() {
       {/* Footer credits and informational labels */}
       <footer className="bg-white border-t border-slate-200 mt-12 py-6">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center md:flex md:items-center md:justify-between text-xs text-slate-400 font-medium">
-          <p>© 2026 Sunny Days Childcare Learning Centers. All rights reserved.</p>
+          <p>© 2026 Shining Stars Daycare. All rights reserved.</p>
           <p className="mt-2 md:mt-0 flex items-center justify-center gap-1">
-            <Sparkles className="w-3.5 h-3.5 text-amber-500" />
             Responsive design verified for Phone, Tablet, & Desktop
           </p>
         </div>
