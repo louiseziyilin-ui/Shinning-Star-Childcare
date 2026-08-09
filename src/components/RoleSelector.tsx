@@ -32,19 +32,22 @@ export const RoleSelector: React.FC<RoleSelectorProps> = ({
   };
 
   return (
-    <div id="role-selector-container" className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-      <label htmlFor="user-role-select" className="text-xs font-extrabold text-slate-500 uppercase tracking-wider">
-        Acting As Account:
-      </label>
-      <div className="relative w-full sm:w-72">
+    <div id="role-selector-container" className="bg-white/80 backdrop-blur-md border border-slate-100 rounded-xl p-2.5 shadow-xs mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 transition-all">
+      <div className="flex items-center gap-2">
+        <span className="w-1.5 h-3.5 bg-blue-500 rounded-full"></span>
+        <label htmlFor="user-role-select" className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+          Role
+        </label>
+      </div>
+      <div className="relative w-full sm:w-64">
         <select
           id="user-role-select"
           value={getSelectValue()}
           onChange={handleSelectChange}
-          className="w-full text-xs font-bold bg-slate-50 border border-slate-200 text-slate-800 rounded-lg py-2 px-3 focus:ring-2 focus:ring-blue-500 transition-all cursor-pointer"
+          className="w-full text-xs font-semibold bg-slate-50/50 hover:bg-slate-50 border border-slate-200/80 text-slate-700 rounded-lg py-1.5 px-2.5 focus:outline-none focus:ring-1 focus:ring-blue-500 transition-all cursor-pointer"
         >
-          <option value="admin">Admin / Owner (Full Access)</option>
-          <optgroup label="Employee Access Accounts">
+          <option value="admin">Director Louise (Owner)</option>
+          <optgroup label="Staff Member Logins">
             {employees.map(emp => (
               <option key={emp.id} value={emp.id}>
                 {emp.englishName} ({emp.legalName})

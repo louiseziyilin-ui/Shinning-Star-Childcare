@@ -63,53 +63,52 @@ export const PeriodSelector: React.FC<PeriodSelectorProps> = ({
   };
 
   return (
-    <div id="period-selector-container" className="bg-gradient-to-r from-slate-900 to-slate-800 text-white rounded-xl p-4 md:p-6 shadow-md mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-      <div className="flex items-center gap-3">
-        <div className="p-2.5 bg-white/10 rounded-lg text-amber-400">
-          <CalendarDays className="w-5 h-5" />
+    <div id="period-selector-container" className="bg-white border border-slate-100 rounded-xl p-3 shadow-xs mb-4 flex flex-col md:flex-row md:items-center justify-between gap-3 transition-all">
+      <div className="flex items-center gap-2.5">
+        <div className="p-2 bg-blue-50 rounded-lg text-blue-600 shrink-0">
+          <CalendarDays className="w-4.5 h-4.5" />
         </div>
         <div>
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 block">
-            Active Pay Period
+          <span className="text-[9px] font-extrabold uppercase tracking-wider text-slate-400 block">
+            Pay Period
           </span>
-          <h2 className="text-lg md:text-xl font-bold tracking-tight text-white mt-0.5">
+          <h2 className="text-sm font-extrabold tracking-tight text-slate-800 mt-0.5 leading-none">
             {formatPeriodLabel(currentPeriod)}
           </h2>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center gap-2">
         {/* Navigation buttons */}
-        <div className="flex items-center bg-white/10 rounded-lg p-0.5 border border-white/5">
+        <div className="flex items-center bg-slate-50 border border-slate-200/60 rounded-lg p-0.5">
           <button
             onClick={handlePrevious}
-            className="p-1.5 hover:bg-white/15 rounded-md text-slate-300 hover:text-white transition-all"
+            className="p-1 hover:bg-slate-200/50 rounded-md text-slate-500 hover:text-slate-800 transition-all cursor-pointer"
             title="Previous Pay Period"
           >
-            <ChevronLeft className="w-5 h-5" />
+            <ChevronLeft className="w-4 h-4" />
           </button>
           
-          <div className="h-4 w-[1px] bg-white/10 mx-1"></div>
+          <div className="h-3.5 w-[1px] bg-slate-200 mx-0.5"></div>
           
           <button
             onClick={handleNext}
-            className="p-1.5 hover:bg-white/15 rounded-md text-slate-300 hover:text-white transition-all"
+            className="p-1 hover:bg-slate-200/50 rounded-md text-slate-500 hover:text-slate-800 transition-all cursor-pointer"
             title="Next Pay Period"
           >
-            <ChevronRight className="w-5 h-5" />
+            <ChevronRight className="w-4 h-4" />
           </button>
         </div>
 
         {/* Custom selectors */}
-        <div className="flex items-center gap-1 bg-white/10 rounded-lg p-1 border border-white/5">
+        <div className="flex items-center gap-0.5 bg-slate-50 border border-slate-200/60 rounded-lg p-0.5">
           <select
             value={currentPeriod.month}
             onChange={handleMonthChange}
-            className="bg-transparent text-xs font-medium text-white border-none py-1 pl-2 pr-6 focus:ring-0 cursor-pointer text-slate-100"
-            style={{ colorScheme: 'dark' }}
+            className="bg-transparent text-xs font-semibold text-slate-700 border-none py-1 pl-1.5 pr-5 focus:ring-0 focus:outline-none cursor-pointer"
           >
             {months.map((m, idx) => (
-              <option key={m} value={idx} className="bg-slate-800 text-white">
+              <option key={m} value={idx} className="bg-white text-slate-700">
                 {m.substring(0, 3)}
               </option>
             ))}
@@ -118,11 +117,10 @@ export const PeriodSelector: React.FC<PeriodSelectorProps> = ({
           <select
             value={currentPeriod.year}
             onChange={handleYearChange}
-            className="bg-transparent text-xs font-medium text-white border-none py-1 pl-2 pr-6 focus:ring-0 cursor-pointer text-slate-100"
-            style={{ colorScheme: 'dark' }}
+            className="bg-transparent text-xs font-semibold text-slate-700 border-none py-1 pl-1 pr-5 focus:ring-0 focus:outline-none cursor-pointer"
           >
             {[2025, 2026, 2027].map(y => (
-              <option key={y} value={y} className="bg-slate-800 text-white">
+              <option key={y} value={y} className="bg-white text-slate-700">
                 {y}
               </option>
             ))}
@@ -130,23 +128,23 @@ export const PeriodSelector: React.FC<PeriodSelectorProps> = ({
         </div>
 
         {/* Half toggle */}
-        <div className="flex items-center bg-white/10 rounded-lg p-1 border border-white/5">
+        <div className="flex items-center bg-slate-50 border border-slate-200/60 rounded-lg p-0.5">
           <button
             onClick={() => handleHalfChange(1)}
-            className={`px-3 py-1 text-xs font-semibold rounded-md transition-all ${
+            className={`px-2.5 py-1 text-xs font-bold rounded-md transition-all cursor-pointer ${
               currentPeriod.half === 1
-                ? 'bg-amber-400 text-slate-900 shadow'
-                : 'text-slate-300 hover:text-white hover:bg-white/5'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-500 hover:text-slate-700 hover:bg-slate-200/30'
             }`}
           >
             1st – 15th
           </button>
           <button
             onClick={() => handleHalfChange(2)}
-            className={`px-3 py-1 text-xs font-semibold rounded-md transition-all ${
+            className={`px-2.5 py-1 text-xs font-bold rounded-md transition-all cursor-pointer ${
               currentPeriod.half === 2
-                ? 'bg-amber-400 text-slate-900 shadow'
-                : 'text-slate-300 hover:text-white hover:bg-white/5'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-500 hover:text-slate-700 hover:bg-slate-200/30'
             }`}
           >
             16th – End

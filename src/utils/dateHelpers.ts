@@ -79,7 +79,18 @@ export function isWeekend(dateStr: string): boolean {
  * Standard deduction for lunch breaks of 30 mins can be set if shift is long.
  * We'll return hours as decimal, rounded to 2 decimal places.
  */
-export function calculateHours(start: string, end: string, deductLunch: boolean = true): number {
+export function calculateHours(start: string, end: string, deductLunch: boolean = true, intervals?: { start: string; end: string }[]): number {
+  if (intervals && intervals.length > 0) {
+    let totalRaw = 0;
+    intervals.forEach(inv => {
+      totalRaw += calculateRawHours(inv.start, inv.end);
+    });
+    if (deductLunch && totalRaw >= 6) {
+      totalRaw -= 0.5;
+    }
+    return Math.max(0, Math.round(totalRaw * 100) / 100);
+  }
+
   if (!start || !end) return 0;
   
   const [startH, startM] = start.split(':').map(Number);
@@ -117,7 +128,15 @@ export function calculateRawHours(start: string, end: string): number {
 /**
  * Calculates regular hours: total shift hours minus 0.5 hours.
  */
-export function calculateRegularHours(start: string, end: string): number {
+export function calculateRegularHours(start: string, end: string, intervals?: { start: string; end: string }[]): number {
+  if (intervals && intervals.length > 0) {
+    let totalRaw = 0;
+    intervals.forEach(inv => {
+      totalRaw += calculateRawHours(inv.start, inv.end);
+    });
+    if (totalRaw === 0) return 0;
+    return Math.max(0, Math.round((totalRaw - 0.5) * 100) / 100);
+  }
   const raw = calculateRawHours(start, end);
   if (raw === 0) return 0;
   return Math.max(0, Math.round((raw - 0.5) * 100) / 100);
@@ -126,7 +145,15 @@ export function calculateRegularHours(start: string, end: string): number {
 /**
  * Calculates wage hours: total shift hours minus 1 hour.
  */
-export function calculateWageHours(start: string, end: string): number {
+export function calculateWageHours(start: string, end: string, intervals?: { start: string; end: string }[]): number {
+  if (intervals && intervals.length > 0) {
+    let totalRaw = 0;
+    intervals.forEach(inv => {
+      totalRaw += calculateRawHours(inv.start, inv.end);
+    });
+    if (totalRaw === 0) return 0;
+    return Math.max(0, Math.round((totalRaw - 1.0) * 100) / 100);
+  }
   const raw = calculateRawHours(start, end);
   if (raw === 0) return 0;
   return Math.max(0, Math.round((raw - 1.0) * 100) / 100);

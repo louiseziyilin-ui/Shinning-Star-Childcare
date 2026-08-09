@@ -3,12 +3,19 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+export interface ShiftInterval {
+  id: string;   // Unique ID to identify this sub-shift
+  start: string; // "HH:MM", e.g. "08:30"
+  end: string;   // "HH:MM", e.g. "12:00"
+}
+
 export interface Shift {
   start: string; // "HH:MM", e.g. "08:30"
   end: string;   // "HH:MM", e.g. "16:30"
   isVacation: boolean; // Is marked as a vacation day
   hoursWorked: number; // calculated automatically, or adjusted
   comment?: string; // Comment or reason for change/absence
+  intervals?: ShiftInterval[]; // Support multiple non-overlapping shifts
 }
 
 export interface Employee {
@@ -26,6 +33,8 @@ export interface Employee {
   vacationComments?: Record<string, string>;
   usualStartTime?: string; // e.g. "08:00"
   usualEndTime?: string;   // e.g. "16:30"
+  email?: string;          // Google login email address
+  systemRole?: 'employee' | 'owner'; // System role access level
 }
 
 export interface PayPeriod {

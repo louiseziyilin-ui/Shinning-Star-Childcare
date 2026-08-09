@@ -12,14 +12,12 @@ import {
   calculateWageHours,
   formatPeriodLabel 
 } from '../utils/dateHelpers';
+import { getInitials } from '../utils/uiHelpers';
 import { 
-  Clock, 
-  Users, 
-  Umbrella, 
-  Info, 
   Download, 
   FileText,
-  UserCheck
+  Umbrella,
+  Info
 } from 'lucide-react';
 
 interface SummaryAndPayrollPortalProps {
@@ -62,8 +60,8 @@ export const SummaryAndPayrollPortal: React.FC<SummaryAndPayrollPortalProps> = (
           if (!shift.isVacation) {
             const start = shift.start || emp.usualStartTime || '08:00';
             const end = shift.end || emp.usualEndTime || '16:30';
-            totalRegular += calculateRegularHours(start, end);
-            totalWage += calculateWageHours(start, end);
+            totalRegular += calculateRegularHours(start, end, shift.intervals);
+            totalWage += calculateWageHours(start, end, shift.intervals);
           }
         });
       }
@@ -83,60 +81,35 @@ export const SummaryAndPayrollPortal: React.FC<SummaryAndPayrollPortalProps> = (
 
   // Export beautiful Google Doc style text statement file (excluding people on vacation/zero hours)
   const handleExportTextFile = () => {
-    const totalReg = summaryRows.reduce((sum, r) => sum + (r.isVacation ? 0 : r.regularHours), 0);
-    const totalWage = summaryRows.reduce((sum, r) => sum + (r.isVacation ? 0 : r.wageHours), 0);
+    const periodLabel = formatPeriodLabel(currentPeriod);
     
     // Filter out people on vacation / zero hours
     const activeSummaryRows = summaryRows.filter(row => !row.isVacation && (row.regularHours > 0 || row.wageHours > 0));
     
-    // Find people on vacation to list separately with their comments
-    const vacationEmployees = employees.filter(emp => emp.vacationPeriods.includes(periodKey));
-
-    let content = `================================================================================\n`;
-    content += `SHINING STARS DAYCARE - BI-WEEKLY HOURS STATEMENT\n`;
-    content += `================================================================================\n`;
-    content += `Pay Period:    ${formatPeriodLabel(currentPeriod)}\n`;
-    content += `Generated on:  ${new Date().toLocaleString()}\n`;
-    content += `Director:      Louise Lin\n\n`;
+    let content = `Here is the payroll for the weeks of ${periodLabel}\n\n`;
     
-    content += `--------------------------------------------------------------------------------\n`;
-    content += `PERIOD SUMMARY METRICS\n`;
-    content += `--------------------------------------------------------------------------------\n`;
-    content += `Total Regular Hours:  ${totalReg.toFixed(1)} hrs\n`;
-    content += `Total Wage Hours:     ${totalWage.toFixed(1)} hrs\n`;
-    content += `Active Staff:         ${activeSummaryRows.length} / ${employees.length}\n\n`;
-    
-    content += `--------------------------------------------------------------------------------\n`;
-    content += `DETAILED HOURS BY STAFF MEMBER\n`;
-    content += `--------------------------------------------------------------------------------\n`;
-    
-    activeSummaryRows.forEach((row, i) => {
-      content += `${i + 1}. ${row.legalName} (${row.englishName})\n`;
-      content += `   Total Regular Hours: ${row.regularHours.toFixed(1)} hrs\n`;
-      content += `   Total Wage Hours:    ${row.wageHours.toFixed(1)} hrs\n\n`;
+    activeSummaryRows.forEach((row) => {
+        content += `${row.englishName} ${row.regularHours.toFixed(1)} hours\n`;
     });
 
-    if (vacationEmployees.length > 0) {
-      content += `--------------------------------------------------------------------------------\n`;
-      content += `STAFF ON VACATION / LEAVE (EXCLUDED FROM PAYROLL SUMMARY)\n`;
-      content += `--------------------------------------------------------------------------------\n`;
-      vacationEmployees.forEach((emp, i) => {
-        const comment = emp.vacationComments?.[periodKey] || 'No reason specified';
-        content += `${i + 1}. ${emp.legalName} (${emp.englishName})\n`;
-        content += `   Leave Reason / Comment: ${comment}\n\n`;
-      });
-    }
-    
-    content += `--------------------------------------------------------------------------------\n`;
-    content += `End of Statement. Certified by Louise Lin, Director.\n`;
-    content += `================================================================================\n`;
+    content += `\n\nWage Enhancement\n\n`;
+    activeSummaryRows.forEach((row) => {
+        content += `${row.englishName} hours\n`;
+    });
+
+    content += `\n\nCompensation\n\n`;
+    activeSummaryRows.forEach((row) => {
+        content += `${row.englishName} hours\n`;
+    });
+
+    content += `\nThanks Vivian\nRespectfully\nHolly\n`;
     
     // Create download link
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `Shining_Stars_Hours_Statement_${getPeriodKey(currentPeriod)}.txt`;
+    link.download = `Payroll_${periodLabel}.txt`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -150,79 +123,24 @@ export const SummaryAndPayrollPortal: React.FC<SummaryAndPayrollPortalProps> = (
   const vacationCount = summaryRows.filter(r => r.isVacation).length;
 
   return (
-    <div id="summary-payroll-combined-view" className="space-y-6">
-      {/* Metrics Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Total Regular Hours */}
-        <div className="bg-white border border-slate-200 p-4.5 rounded-xl shadow-sm flex items-center gap-3">
-          <div className="p-3 bg-blue-50 text-blue-600 rounded-xl">
-            <Clock className="w-5 h-5" />
-          </div>
-          <div>
-            <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wide">Total Regular Hours</span>
-            <span className="text-base md:text-lg font-bold text-slate-800 font-display">
-              {totalRegularHoursAll.toFixed(1)} hrs
-            </span>
-          </div>
-        </div>
-
-        {/* Total Wage Hours */}
-        <div className="bg-white border border-slate-200 p-4.5 rounded-xl shadow-sm flex items-center gap-3">
-          <div className="p-3 bg-emerald-50 text-emerald-600 rounded-xl">
-            <UserCheck className="w-5 h-5" />
-          </div>
-          <div>
-            <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wide">Total Wage Hours</span>
-            <span className="text-base md:text-lg font-bold text-slate-800 font-display">
-              {totalWageHoursAll.toFixed(1)} hrs
-            </span>
-          </div>
-        </div>
-
-        {/* Active Staff */}
-        <div className="bg-white border border-slate-200 p-4.5 rounded-xl shadow-sm flex items-center gap-3">
-          <div className="p-3 bg-indigo-50 text-indigo-600 rounded-xl">
-            <Users className="w-5 h-5" />
-          </div>
-          <div>
-            <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wide">Active Staff</span>
-            <span className="text-base md:text-lg font-bold text-slate-800 font-display">
-              {activeCount} / {employees.length}
-            </span>
-          </div>
-        </div>
-
-        {/* On Vacation */}
-        <div className="bg-white border border-slate-200 p-4.5 rounded-xl shadow-sm flex items-center gap-3">
-          <div className="p-3 bg-amber-50 text-amber-600 rounded-xl">
-            <Umbrella className="w-5 h-5" />
-          </div>
-          <div>
-            <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wide">On Vacation</span>
-            <span className="text-base md:text-lg font-bold text-slate-800 font-display">
-              {vacationCount}
-            </span>
-          </div>
-        </div>
-      </div>
-
+    <div id="summary-payroll-combined-view" className="space-y-4">
       {/* Main Combined spreadsheet & actions container */}
-      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
-        <div className="p-4 md:p-5 border-b border-slate-150 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/50">
+      <div className="bg-white border border-slate-100 rounded-xl shadow-2xs overflow-hidden">
+        <div className="p-3 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/50">
           <div>
-            <h3 className="font-bold text-slate-800 text-base flex items-center gap-2 font-display">
-              <FileText className="w-5 h-5 text-indigo-500" />
-              Bi-Weekly Hours Summary & Payroll Portal
+            <h3 className="font-bold text-slate-800 text-sm md:text-base flex items-center gap-1.5 font-display">
+              <FileText className="w-4 h-4 text-blue-600" />
+              Payroll Summary
             </h3>
           </div>
           
           <div className="flex items-center gap-2 self-start sm:self-auto">
             <button
               onClick={handleExportTextFile}
-              className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm cursor-pointer"
+              className="px-2.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs uppercase tracking-wider font-extrabold flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer"
               title="Download hours statement as text report"
             >
-              <Download className="w-3.5 h-3.5" /> Export Text Document
+              <Download className="w-3 h-3" /> Export Text Document
             </button>
           </div>
         </div>
@@ -230,58 +148,65 @@ export const SummaryAndPayrollPortal: React.FC<SummaryAndPayrollPortalProps> = (
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-slate-900 text-white text-[10px] font-bold uppercase tracking-wider">
-                <th className="py-3.5 px-4">Legal Name</th>
-                <th className="py-3.5 px-4">English Name</th>
-                <th className="py-3.5 px-4 text-center">Total Regular Hours (-0.5h break)</th>
-                <th className="py-3.5 px-4 text-center">Total Wage Hours (-1.0h break)</th>
-                <th className="py-3.5 px-4 text-center">Status</th>
+              <tr className="bg-slate-50/80 border-b border-slate-100 text-slate-400 text-xs font-extrabold uppercase tracking-wider">
+                <th className="py-2.5 px-4">Avatar</th>
+                <th className="py-2.5 px-4">Legal Name</th>
+                <th className="py-2.5 px-4">Preferred Name</th>
+                <th className="py-2.5 px-4 text-center">Total Regular Hours <span className="text-[10px] text-slate-400/80 font-normal">(-0.5h Break)</span></th>
+                <th className="py-2.5 px-4 text-center">Total Wage Hours <span className="text-[10px] text-slate-400/80 font-normal">(-1.0h Break)</span></th>
+                <th className="py-2.5 px-4 text-center">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-150 text-xs text-slate-800">
+            <tbody className="divide-y divide-slate-100 text-sm text-slate-700">
               {summaryRows.map((row) => (
                 <tr 
                   key={row.employeeId}
-                  className={`hover:bg-slate-50/50 transition-all ${
-                    row.isVacation ? 'bg-amber-50/10 text-slate-400 font-medium' : 'font-bold'
+                  className={`hover:bg-slate-50/30 transition-all ${
+                    row.isVacation ? 'bg-amber-50/10 text-slate-400 font-medium' : 'font-semibold'
                   }`}
                 >
+                  {/* Avatar */}
+                  <td className="py-2.5 px-4">
+                    <div className="w-7 h-7 rounded-full bg-slate-100 border border-slate-200 text-slate-500 text-xs font-bold flex items-center justify-center shrink-0">
+                      {getInitials(row.englishName)}
+                    </div>
+                  </td>
                   {/* Legal Name */}
-                  <td className="py-3.5 px-4 border-r border-slate-100 text-slate-800">
+                  <td className="py-2.5 px-4 text-slate-800">
                     {row.legalName}
                   </td>
 
                   {/* English Name */}
-                  <td className="py-3.5 px-4 border-r border-slate-100 text-slate-950">
+                  <td className="py-2.5 px-4 text-slate-600">
                     {row.englishName}
                   </td>
 
                   {/* Total Regular Hours */}
-                  <td className="py-3.5 px-4 border-r border-slate-100 text-center font-mono">
+                  <td className="py-2.5 px-4 text-center font-mono">
                     {row.isVacation ? (
-                      <span className="text-slate-300 font-medium">0.0 hrs</span>
+                      <span className="text-slate-300 font-normal">0.0 hrs</span>
                     ) : (
                       <span className="text-slate-800">{row.regularHours.toFixed(1)} hrs</span>
                     )}
                   </td>
 
                   {/* Total Wage Hours */}
-                  <td className="py-3.5 px-4 border-r border-slate-100 text-center font-mono">
+                  <td className="py-2.5 px-4 text-center font-mono">
                     {row.isVacation ? (
-                      <span className="text-slate-300 font-medium">0.0 hrs</span>
+                      <span className="text-slate-300 font-normal">0.0 hrs</span>
                     ) : (
-                      <span className="text-emerald-700">{row.wageHours.toFixed(1)} hrs</span>
+                      <span className="text-emerald-700 font-bold">{row.wageHours.toFixed(1)} hrs</span>
                     )}
                   </td>
 
                   {/* Status Badge */}
-                  <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                  <td className="py-2.5 px-4 text-center whitespace-nowrap">
                     {row.isVacation ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-100 px-2 py-0.5 rounded-md">
-                        <Umbrella className="w-3 h-3" /> Vacation
+                      <span className="inline-flex items-center gap-1 text-[10px] font-extrabold bg-amber-50 text-amber-600 border border-amber-100/60 px-2 py-0.5 rounded-md uppercase tracking-wider">
+                        <Umbrella className="w-3 h-3" /> Away
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-100 px-2 py-0.5 rounded-md">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-extrabold bg-emerald-50 text-emerald-600 border border-emerald-100/40 px-2 py-0.5 rounded-md uppercase tracking-wider">
                         Active
                       </span>
                     )}
@@ -290,17 +215,17 @@ export const SummaryAndPayrollPortal: React.FC<SummaryAndPayrollPortalProps> = (
               ))}
 
               {/* Total Summary Footer Row */}
-              <tr className="bg-slate-50 text-slate-800 font-bold text-xs border-t border-slate-200">
-                <td colSpan={2} className="py-4.5 px-4 text-right font-bold text-slate-500 tracking-wide">
+              <tr className="bg-slate-50/50 text-slate-800 font-bold text-sm border-t border-slate-100">
+                <td colSpan={3} className="py-3 px-4 text-right font-extrabold text-slate-400 tracking-wider text-xs uppercase">
                   Summary Totals:
                 </td>
-                <td className="py-4.5 px-4 text-center border-l border-slate-200 text-slate-800 font-bold font-display text-sm font-mono">
+                <td className="py-3 px-4 text-center text-slate-800 font-extrabold font-display text-base font-mono">
                   {totalRegularHoursAll.toFixed(1)} hrs
                 </td>
-                <td className="py-4.5 px-4 text-center border-l border-slate-200 text-emerald-800 font-bold font-display text-sm font-mono">
+                <td className="py-3 px-4 text-center text-emerald-700 font-extrabold font-display text-base font-mono">
                   {totalWageHoursAll.toFixed(1)} hrs
                 </td>
-                <td className="py-4.5 px-4 text-center border-l border-slate-200 text-slate-300">
+                <td className="py-3 px-4 text-center text-slate-300">
                   -
                 </td>
               </tr>
@@ -309,12 +234,12 @@ export const SummaryAndPayrollPortal: React.FC<SummaryAndPayrollPortalProps> = (
         </div>
       </div>
 
-      <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex gap-3 text-xs text-slate-500 shadow-2xs">
-        <Info className="w-5 h-5 text-blue-500 shrink-0 mt-0.5" />
+      <div className="bg-blue-50/20 border border-blue-100/30 rounded-xl p-3 flex gap-2.5 text-xs text-slate-500 shadow-2xs">
+        <Info className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
         <div>
-          <h5 className="font-bold text-slate-700">Combined Summary & Export Information</h5>
-          <p className="mt-1 leading-relaxed font-medium">
-            This workspace displays the Bi-Weekly Summary and calculated payroll values. Staff regular hours are compiled using shift totals minus 30 minutes (0.5 hours), and wage hours are compiled using shift totals minus 1 hour. All values are read-only to ensure absolute synchronization with timesheets. Exporting downloads a statement excluding employees on vacation.
+          <h5 className="font-bold text-slate-700">Export Info</h5>
+          <p className="mt-0.5 leading-relaxed font-medium">
+            This panel displays the Bi-Weekly Summary and compiled payroll times. Staff regular hours are compiled using shift durations minus 30 minutes (0.5 hours), and wage hours are compiled using shift durations minus 1 hour. All records are synchronized in real-time. Exporting downloads an hours statement that omits employees currently flagged as away.
           </p>
         </div>
       </div>
