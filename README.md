@@ -24,8 +24,6 @@ Worked directly with the client through 2 meetings and multiple email exchanges 
 TypeScript · JavaScript · HTML · CSS
 
 ## Screenshots
-
-## Screenshots
 <p align="center">
   <img width="1470" height="458" alt="Screenshot 2026-08-30 at 8 08 48 PM" src="https://github.com/user-attachments/assets/340df6c8-1b31-4737-8cd2-fde868fcddc4" />
   <img width="1469" height="825" alt="Screenshot 2026-08-30 at 8 09 05 PM" src="https://github.com/user-attachments/assets/6fcaaf34-9e95-42ba-9500-566e561cf4f2" />
